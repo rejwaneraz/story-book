@@ -1,0 +1,11 @@
+{
+  "appId": "com.storynest.reader",
+  "appName": "StoryNest",
+  "webDir": "dist",
+  "backgroundColor": "#101114",
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 800, "backgroundColor": "#101114", "showSpinner": false },
+    "StatusBar": { "style": "DARK", "backgroundColor": "#101114" }
+  }
+}

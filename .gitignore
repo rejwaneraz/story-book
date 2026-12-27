@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Test output
+test-results/
+playwright-report/
+blob-report/
+coverage/
+
+# Local env / logs
+*.local
+*.log
+.DS_Store
+Thumbs.db
+
+# Android / Capacitor build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+android/.idea/
+android/captures/
+*.apk
+*.aab
+release/
+keystore.properties
+
+# Signing material — never commit these
+*.jks
+*.keystore
+!android/app/debug.keystore
+
+# Editor
+.vscode/
+.idea/
