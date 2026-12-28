@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, X } from 'lucide-react';
-import { type ButtonHTMLAttributes, type ReactNode, useEffect } from 'react';
+import { type ButtonHTMLAttributes, type ReactNode, useEffect, useRef, useState } from 'react';
+import { here, kept } from '../../app/kept';
 import { useApp } from '../../app/context';
 import { cn } from '../../utils/cn';
 
@@ -22,8 +23,17 @@ export function IconButton({ label, className, ...props }: ButtonHTMLAttributes<
 
 export function Screen({ title, action, back, children, wide }: { title?: ReactNode; action?: ReactNode; back?: boolean; children: ReactNode; wide?: boolean }) {
   const app = useApp();
+  const box = useRef<HTMLDivElement>(null);
+  const [key] = useState(() => `${here()}y${app.route.name}`);
+  useEffect(() => {
+    const y = kept.get(key);
+    if (!y) return;
+    // Lists load asynchronously, so try a few times.
+    const timers = [0, 100, 300].map((ms) => setTimeout(() => box.current && (box.current.scrollTop = y), ms));
+    return () => timers.forEach(clearTimeout);
+  }, [key]);
   return (
-    <div className="h-full overflow-y-auto overflow-x-hidden">
+    <div ref={box} onScroll={(e) => kept.set(key, e.currentTarget.scrollTop)} className="h-full overflow-y-auto overflow-x-hidden">
       <div className={cn('mx-auto w-full px-5 pb-10 safe-top md:px-10', wide ? 'max-w-6xl' : 'max-w-2xl')}>
         {(title || back) && (
           <header className="flex min-h-16 items-center gap-2 pt-3">
@@ -42,13 +52,31 @@ export function Screen({ title, action, back, children, wide }: { title?: ReactN
   );
 }
 
+const sheets: (() => void)[] = [];
+// The Android app calls this on hardware Back.
+(globalThis as any).snBack = () => (sheets.length ? (sheets[sheets.length - 1](), true) : false);
+
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose(): void; title: string; children: ReactNode }) {
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    if ((window as any).SN) {
+      const shut = () => close.current();
+      sheets.push(shut);
+      return () => void sheets.splice(sheets.indexOf(shut), 1);
+    }
+    // Android Back closes the sheet (not the screen) where CloseWatcher exists; it covers Escape too.
+    const Watcher = (window as any).CloseWatcher;
+    if (Watcher) {
+      const watcher = new Watcher();
+      watcher.onclose = () => close.current();
+      return () => watcher.destroy();
+    }
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [open, onClose]);
+  }, [open]);
   return (
     <AnimatePresence>
       {open && (

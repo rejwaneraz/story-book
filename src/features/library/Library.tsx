@@ -1,5 +1,6 @@
 import { Grid2X2, Heart, Library as LibraryIcon, List, Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { useKept } from '../../app/kept';
 import { useApp, useBooks } from '../../app/context';
 import { BookCollection } from '../../components/books/books';
 import { Button, Empty, IconButton, Screen } from '../../components/common/ui';
@@ -10,10 +11,10 @@ type Sort = 'recent' | 'added' | 'title' | 'author' | 'progress';
 export default function Library({ favouritesOnly, focusSearch }: { favouritesOnly?: boolean; focusSearch?: boolean }) {
   const { t, go, prefs, setPrefs } = useApp();
   const books = useBooks();
-  const [input, setInput] = useState('');
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<Sort>('added');
-  const [filter, setFilter] = useState('all');
+  const [input, setInput] = useKept(`q${favouritesOnly}`, '');
+  const [query, setQuery] = useState(() => input.normalize('NFC').trim().toLowerCase());
+  const [sort, setSort] = useKept<Sort>(`s${favouritesOnly}`, 'added');
+  const [filter, setFilter] = useKept(`f${favouritesOnly}`, 'all');
 
   useEffect(() => {
     const id = setTimeout(() => setQuery(input.normalize('NFC').trim().toLowerCase()), 200);

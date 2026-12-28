@@ -6,10 +6,17 @@ import type {
   FileStorageAdapter,
   SecureStorageAdapter,
   TextToSpeechAdapter,
+  SpeakOptions,
 } from '../adapters/types';
 
 export const fileStorage: FileStorageAdapter = {
   async saveFile(name, data) {
+    const sn = (window as any).SN;
+    if (sn) {
+      const reader = new FileReader();
+      reader.onload = () => sn.save(name, String(reader.result).split(',')[1]);
+      return reader.readAsDataURL(data);
+    }
     const url = URL.createObjectURL(data);
     const a = document.createElement('a');
     a.href = url;
@@ -154,3 +161,31 @@ export const webTts: TextToSpeechAdapter = {
     synth()?.cancel();
   },
 };
+
+// Android WebView has no speech synthesis, so use the native engine there.
+const sn = typeof window !== 'undefined' ? (window as any).SN : undefined;
+if (sn) {
+  let id = 0;
+  let current: SpeakOptions | null = null;
+  (window as any).snTts = (done: string, ok: boolean) => {
+    if (done !== String(id) || !current) return;
+    if (ok) current.onEnd();
+    else current.onError('synthesis-failed');
+  };
+  Object.assign(webTts, {
+    isSupported: () => true,
+    getVoices: () => [
+      { id: 'bn-BD', name: 'বাংলা', lang: 'bn-BD', local: true },
+      { id: 'en-US', name: 'English', lang: 'en-US', local: true },
+    ],
+    onVoicesChanged: () => () => {},
+    speak(text: string, o: SpeakOptions) {
+      current = o;
+      sn.speak(String(++id), text, o.lang, o.rate, o.pitch);
+    },
+    cancel() {
+      current = null;
+      sn.stop();
+    },
+  } satisfies TextToSpeechAdapter);
+}

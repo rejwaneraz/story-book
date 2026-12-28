@@ -1,3 +1,5 @@
+// @ts-expect-error no types
+import { ConvertToUnicode } from 'bijoy-unicode-converter';
 import type { Block } from '../../utils/text';
 import { type Extractor, ImportError, throwIfCancelled } from './types';
 
@@ -16,13 +18,19 @@ export const PdfExtractor: Extractor = {
         throwIfCancelled(ctx.signal);
         const page = await doc.getPage(n);
         const content = await page.getTextContent();
-        const lines: { y: number; h: number; text: string }[] = [];
+        await page.getOperatorList(); // loads the real font names
+        const isBijoy = (id: string) => page.commonObjs.has(id) && /sutonny|bijoy|MJ($|[,-])/i.test(page.commonObjs.get(id)?.name ?? '');
+        const lines: { y: number; h: number; runs: { bijoy: boolean; text: string }[] }[] = [];
         for (const item of content.items) {
           if (!('str' in item)) continue;
           const y = item.transform[5];
           const last = lines[lines.length - 1];
-          if (last && Math.abs(last.y - y) < 2) last.text += item.str;
-          else if (item.str.trim()) lines.push({ y, h: item.height || 10, text: item.str });
+          const run = { bijoy: isBijoy(item.fontName), text: item.str };
+          if (last && Math.abs(last.y - y) < 2) {
+            const prev = last.runs[last.runs.length - 1];
+            if (prev.bijoy === run.bijoy || !item.str.trim()) prev.text += item.str;
+            else last.runs.push(run);
+          } else if (item.str.trim()) lines.push({ y, h: item.height || 10, runs: [run] });
         }
         for (let i = 0; i < lines.length; i++) {
           const gap = i ? Math.abs(lines[i - 1].y - lines[i].y) : 0;
@@ -30,7 +38,7 @@ export const PdfExtractor: Extractor = {
             blocks.push({ text: paragraph });
             paragraph = '';
           }
-          const text = lines[i].text.trim();
+          const text = lines[i].runs.map((r) => (r.bijoy ? ConvertToUnicode('bijoy', r.text) : r.text)).join('').trim();
           characters += text.length;
           paragraph += (paragraph ? ' ' : '') + text;
           if (/[।.?!]["'”’]?$/.test(text) && paragraph.length > 500) {

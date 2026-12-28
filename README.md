@@ -67,55 +67,9 @@ npx tsc --noEmit -p .                       # type check
 - Clearing site data deletes everything. Export backups.
 - Extraction other than PDF runs on the main thread, so very large files can cause brief pauses.
 
-## Build the APK on GitHub (no Android Studio needed)
-
-`.github/workflows/android.yml` builds an installable APK on GitHub's runners every time you push. Nothing Android-related needs to be installed on your PC — the Android project is generated freshly on the runner on every build.
-
-1. Create an empty repository on GitHub, then push this folder:
-
-   ```bash
-   git init
-   git add .
-   git commit -m "StoryNest"
-   git branch -M main
-   git remote add origin https://github.com/<your-user>/<your-repo>.git
-   git push -u origin main
-   ```
-
-2. Open the repository's **Actions** tab, choose **Build Android APK** and wait for the green tick.
-3. Download the APK from the run's **Artifacts** section (`StoryNest-APK` → `StoryNest-debug.apk`) and install it on the phone (allow "install unknown apps").
-4. Optional: to publish a release, push a version tag:
-
-   ```bash
-   git tag v1.0.0
-   git push origin v1.0.0
-   ```
-
-   The APK is attached to a new **Releases** entry, and the tag name/number become the app's version.
-
-What the workflow does on the runner: `npm ci` → `npm run build` → `npx cap add android` → `capacitor-assets generate` (icon/splash from `resources/icon.svg`) → `scripts/configure-android.mjs` (portrait, backups off, `#101114` system bars, optional signing and version) → `npx cap sync android` → Gradle → uploads `StoryNest-debug.apk` (or `StoryNest-release.apk` when signing secrets exist).
-
-### Optional: signed release APK
-
-Debug APKs are signed with a throwaway key and are fine for personal use. For a release key, create one and add four repository secrets (Settings → Secrets and variables → Actions):
-
-```bash
-keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias storynest
-base64 -w0 release.jks > release.jks.b64    # Windows: certutil -encode release.jks release.b64
-```
-
-| Secret | Value |
-| --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | contents of the base64 file (one line) |
-| `ANDROID_KEYSTORE_PASSWORD` | keystore password |
-| `ANDROID_KEY_ALIAS` | `storynest` |
-| `ANDROID_KEY_PASSWORD` | key password |
-
-With those set, the workflow builds and attaches `StoryNest-release.apk` instead. Keep `release.jks` safe: future updates must be signed with the same key. Never commit it (`.gitignore` excludes `*.jks`).
-
 ## Android (Capacitor) conversion guide
 
-The Android build is **not** included in the repository; the workflow above performs steps 1-4 automatically. The full steps are kept here for reference and for extending the app with native Capacitor plugins.
+The Android build is **not** included; these are the steps.
 
 1. `npm install @capacitor/core @capacitor/android && npm install -D @capacitor/cli @capacitor/assets`
 2. `capacitor.config.json` is ready (`com.storynest.reader`). Run `npx vite build && npx cap add android && npx cap sync`.

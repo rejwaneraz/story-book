@@ -15,7 +15,7 @@ export function Section({ title, children, open }: { title: string; children: Re
     <details className="group border-b border-line" open={open}>
       <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between font-display text-lg">
         {title}
-        <span className="text-accent transition group-open:rotate-45">+</span>
+        <span className="text-accent transition group-open:rotate-180">▾</span>
       </summary>
       <div className="pb-5">{children}</div>
     </details>
